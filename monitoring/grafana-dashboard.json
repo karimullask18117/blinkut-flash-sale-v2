@@ -1,0 +1,33 @@
+{
+  "title": "Blinkut Flash Sale - RED Metrics",
+  "panels": [
+    {
+      "title": "Reserve RPS by Status (200 / 409 / 429)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum by (status) (rate(inventory_requests_total[1m]))" }
+      ]
+    },
+    {
+      "title": "Reserve p95 Latency (s)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(inventory_request_seconds_bucket[1m])) by (le))" }
+      ]
+    },
+    {
+      "title": "Waiting Room Size",
+      "type": "stat",
+      "targets": [
+        { "expr": "inventory_waiting_room_size" }
+      ]
+    },
+    {
+      "title": "Checkout Orders by Status",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum by (status) (rate(checkout_orders_total[1m]))" }
+      ]
+    }
+  ]
+}

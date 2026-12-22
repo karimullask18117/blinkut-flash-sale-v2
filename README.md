@@ -1,0 +1,120 @@
+# Blinkut Flash Sale — Zero-Oversell Festival Spike Platform
+
+Production-ready event-driven microservices architecture for Blinkut's 500 dark stores, built to survive a 50,000-unit flash drop across 20 hot products with **zero oversell**, **idempotent sagas**, **CQRS read scaling**, **spike protection**, **chaos recovery**, **DLQ replay**, and **Prometheus + Grafana + AI Ops observability**.
+
+## Architecture
+
+```
+Client / k6
+   │
+   ▼
+[Catalog & Read Service :8001] ◄── Redis Cache ◄── [Redpanda (Kafka)] ◄── [Outbox Relay]
+   │                                                      ▲                     │
+   ▼                                                      │                     ▼
+[Inventory Service :8002] ── Postgres (atomic row lock + outbox)       [Notification Worker]
+   ▲                                                                            │
+   │                                                                            ▼
+[Checkout Service :8003] ── Postgres (saga + idempotency + outbox)     [DLQ + Replay Tool]
+   │
+   ├──► [Mock Payment Provider :8005] (delayed, HMAC-SHA256 signed, configurable fail rate)
+   └──► [Prometheus :9090] ──► [Grafana :3000] & [AI Ops Copilot :8004]
+```
+
+## Quick Start
+
+```bash
+docker compose up --build
+```
+
+Services:
+- **Catalog & Read Service**: `http://localhost:8001`
+- **Inventory Service**: `http://localhost:8002`
+- **Checkout Service**: `http://localhost:8003`
+- **AI Ops Copilot**: `http://localhost:8004`
+- **Mock Payment Provider**: `http://localhost:8005`
+- **Prometheus**: `http://localhost:9090`
+- **Grafana**: `http://localhost:3000` (import `monitoring/grafana-dashboard.json`)
+
+## Required Test Hooks & Key Environment Variables
+
+Enabled via `ENABLE_EVAL_HOOKS=true` (`PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`):
+- `REQUIRE_AUTH=true` — enforces `Authorization: Bearer <token>` on `/api/cart/reserve` and `/api/checkout`
+- `MAX_CONCURRENT_RESERVES=200` — semaphore backpressure returning `429` + `Retry-After`
+- `RATE_LIMIT_PER_SEC=50` — per-caller Redis sliding window rate limit
+- `WAITING_ROOM_MAX=500` — Redis-backed waiting room cap per `(store_id, product_id)`
+- `RESERVATION_TTL_SECONDS=300` — reservation hold TTL before automatic release
+- `AUTO_TRIGGER_MOCK_PAYMENT=false` — set `true` to have `POST /api/checkout` auto-fire delayed signed webhooks via `mock-payment-service`
+
+### Endpoints
+
+1. **Seed Stock & Users**
+   ```bash
+   curl -X POST http://localhost:8002/api/eval/setup \
+     -H "Content-Type: application/json" \
+     -d '{"store_id": "store-1", "product_id": "prod-1", "stock": 100, "users": ["u1", "u2"]}'
+   ```
+2. **Reserve Inventory** (`409` sold out, `429` + `Retry-After` load shed)
+   ```bash
+   curl -X POST http://localhost:8002/api/cart/reserve \
+     -H "Authorization: Bearer <token>" \
+     -H "Content-Type: application/json" \
+     -d '{"store_id": "store-1", "product_id": "prod-1", "qty": 1}'
+   ```
+3. **Checkout Saga** (Idempotent via `Idempotency-Key`)
+   ```bash
+   curl -X POST http://localhost:8003/api/checkout \
+     -H "Authorization: Bearer <token>" \
+     -H "Idempotency-Key: idem-001" \
+     -H "Content-Type: application/json" \
+     -d '{"reservation_id": "<res_id>"}'
+   ```
+4. **Payment Webhook** (`x-signature: t=<unix>, v1=<hex HMAC-SHA256>`)
+   Secret: `whsec_aiopen_r2_test`
+5. **Order Status**
+   ```bash
+   curl http://localhost:8003/api/orders/<order_id>
+   ```
+6. **Catalog Read Model (CQRS + Graceful Degradation)**
+   ```bash
+   curl http://localhost:8001/api/stores/store-1/products
+   ```
+7. **Event Replay from Kafka/Redpanda (Rebuild Redis Read Model)**
+   ```bash
+   curl -X POST http://localhost:8001/internal/catalog/replay
+   ```
+8. **AI Ops Copilot (Prometheus + Correlated Logs)**
+   ```bash
+   curl -X POST http://localhost:8004/api/aiops/ask \
+     -H "Content-Type: application/json" \
+     -d '{"question": "why did checkout errors spike at 20:03?"}'
+   ```
+
+## Load Testing (k6)
+
+```bash
+BEARER_TOKEN=<token> k6 run k6/flash_sale.js
+```
+
+*Replace this placeholder with your live run output before submitting:*
+- RPS: `<your measured RPS>`
+- p95 latency: `<your measured p95 ms>`
+- Error rate: `<your measured error %>`
+- Oversell count: `0`
+
+## Automated Tests
+
+```bash
+pytest tests/
+```
+
+## Chaos Test & DLQ Replay
+
+- Kill consumer mid-flow & verify recovery: `./scripts/chaos_kill_consumer.sh`
+- Replay Dead-Letter Queue: `python scripts/dlq_replay.py <dlq_events.jsonl>`
+
+## Documentation
+
+- API Spec: `docs/openapi.yaml`
+- Event Schemas: `docs/event-schemas.md`
+- Grafana Dashboard: `monitoring/grafana-dashboard.json`
+- Kubernetes Manifests (Bonus): `k8s/`

@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blinkut-inventory
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: blinkut-inventory
+  template:
+    metadata:
+      labels:
+        app: blinkut-inventory
+    spec:
+      containers:
+        - name: inventory
+          image: blinkut/inventory:latest
+          ports:
+            - containerPort: 8002
+          env:
+            - name: MAX_CONCURRENT_RESERVES
+              value: "200"

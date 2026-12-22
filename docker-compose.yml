@@ -1,0 +1,164 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: blinkut
+      POSTGRES_PASSWORD: blinkut_password
+      POSTGRES_DB: blinkut
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blinkut"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.1
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092
+    ports:
+      - "9092:9092"
+
+  inventory-service:
+    build: ./services/inventory
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql://blinkut:blinkut_password@postgres:5432/blinkut
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP: redpanda:9092
+      ENABLE_EVAL_HOOKS: "true"
+      SERVICE_TOKEN: dev-service-token
+      REQUIRE_AUTH: "true"
+      MAX_CONCURRENT_RESERVES: "200"
+      RATE_LIMIT_PER_SEC: "50"
+      WAITING_ROOM_MAX: "500"
+      RESERVATION_TTL_SECONDS: "300"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      redpanda:
+        condition: service_started
+
+  checkout-service:
+    build: ./services/checkout
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql://blinkut:blinkut_password@postgres:5432/blinkut
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP: redpanda:9092
+      INVENTORY_URL: http://inventory-service:8002
+      MOCK_PAYMENT_URL: http://mock-payment-service:8005
+      AUTO_TRIGGER_MOCK_PAYMENT: "true"
+      PAYMENT_TIMEOUT_SECONDS: "30"
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      SERVICE_TOKEN: dev-service-token
+      REQUIRE_AUTH: "true"
+    depends_on:
+      - inventory-service
+
+  mock-payment-service:
+    build: ./services/mock_payment
+    ports:
+      - "8005:8005"
+    environment:
+      CHECKOUT_WEBHOOK_URL: http://checkout-service:8003/api/payments/webhook
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      FAIL_RATE: "0.15"
+    depends_on:
+      - checkout-service
+
+  catalog-service:
+    build: ./services/catalog
+    ports:
+      - "8001:8001"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP: redpanda:9092
+    depends_on:
+      - redis
+      - redpanda
+
+  outbox-relay:
+    build: ./services/outbox_relay
+    environment:
+      DATABASE_URL: postgresql://blinkut:blinkut_password@postgres:5432/blinkut
+      KAFKA_BOOTSTRAP: redpanda:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_started
+
+  notification-worker:
+    build: ./services/notification
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      REDIS_URL: redis://redis:6379/0
+      MAX_RETRIES: "3"
+    depends_on:
+      - redpanda
+      - redis
+
+  aiops-service:
+    build: ./services/aiops
+    ports:
+      - "8004:8004"
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+    depends_on:
+      - prometheus
+      - loki
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:3.0.0
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki-config.yaml:/etc/loki/local-config.yaml:ro
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./monitoring/promtail-config.yaml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

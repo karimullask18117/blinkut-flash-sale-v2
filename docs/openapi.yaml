@@ -1,0 +1,125 @@
+openapi: 3.0.3
+info:
+  title: Blinkut Flash Sale API
+  version: 1.0.0
+  description: Zero-oversell inventory, CQRS catalog, idempotent checkout saga, and signed webhooks.
+servers:
+  - url: http://localhost:8002
+    description: Inventory service
+  - url: http://localhost:8003
+    description: Checkout service
+  - url: http://localhost:8001
+    description: Catalog service
+paths:
+  /api/stores/{storeId}/products:
+    get:
+      security: []
+      summary: Get store product catalog (CQRS read model + cache)
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cached product list with near-real-time stock
+  /api/eval/setup:
+    post:
+      security: []
+      summary: Seed stock and generate test user tokens (ENABLE_EVAL_HOOKS=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                store_id: { type: string }
+                product_id: { type: string }
+                stock: { type: integer }
+                users:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Returns users with bearer tokens
+  /api/cart/reserve:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Atomically reserve stock with TTL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                store_id: { type: string }
+                product_id: { type: string }
+                qty: { type: integer }
+      responses:
+        "200":
+          description: Returns reservation_id
+        "409":
+          description: Sold out
+        "429":
+          description: Rate limited / load shed (includes Retry-After header)
+  /api/checkout:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Start idempotent checkout saga
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reservation_id: { type: string }
+      responses:
+        "200":
+          description: Order created or replayed
+  /api/payments/webhook:
+    post:
+      security: []
+      summary: Signed payment provider webhook
+      parameters:
+        - name: x-signature
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Webhook processed
+        "401":
+          description: Invalid HMAC signature
+  /api/orders/{id}:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order status (CONFIRMED once paid)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque token
