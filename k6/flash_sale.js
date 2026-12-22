@@ -79,3 +79,16 @@ export function teardown(data) {
     fail(`oversell detected: reserved=${body.reserved}, stock=${STOCK}`);
   }
 }
+
+export function handleSummary(data) {
+  const report = {
+    rps: data.metrics.http_reqs.values.rate,
+    p95_ms: data.metrics.http_req_duration.values['p(95)'],
+    error_rate: data.metrics.unexpected_error.values.rate,
+    oversell_count: data.metrics.oversell_count.values.count,
+  };
+  return {
+    stdout: JSON.stringify(report, null, 2),
+    'load-test-summary.json': JSON.stringify(report, null, 2),
+  };
+}

@@ -70,6 +70,7 @@ def init_db():
             cur.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_deadline_at TIMESTAMPTZ")
             conn.commit()
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
 
@@ -178,6 +179,7 @@ async def payment_timeout_loop():
             conn.rollback()
             log.warning(f"payment_timeout_scan_error err={e}")
         finally:
+            conn.rollback()
             pool.putconn(conn)
 
 
@@ -243,6 +245,7 @@ async def checkout(
             conn.commit()
             ORDER_EVENTS.labels("PENDING_PAYMENT").inc()
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
     if AUTO_TRIGGER_MOCK_PAYMENT:
@@ -316,6 +319,7 @@ async def payment_webhook(request: Request, x_signature: str = Header(..., alias
             ORDER_EVENTS.labels(new_status).inc()
             return {"id": order_id, "status": new_status}
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
 
@@ -332,4 +336,5 @@ def get_order(order_id: str, authorization: Optional[str] = Header(default=None)
                 raise HTTPException(status_code=404, detail="Order not found")
             return {"id": row[0], "reservation_id": row[1], "status": row[2], "payment_ref": row[3]}
     finally:
+        conn.rollback()
         pool.putconn(conn)

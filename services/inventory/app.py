@@ -101,6 +101,7 @@ def init_db():
             """)
             conn.commit()
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
 
@@ -139,6 +140,7 @@ async def release_expired_loop():
                         })))
                     conn.commit()
             finally:
+                conn.rollback()
                 pool.putconn(conn)
         except Exception as e:
             log.error(f"reaper_error={e}")
@@ -211,6 +213,7 @@ def eval_setup(req: EvalSetupReq):
             })))
             conn.commit()
     finally:
+        conn.rollback()
         pool.putconn(conn)
     users = []
     for u in req.users:
@@ -304,6 +307,7 @@ async def reserve(
                 REQ_LATENCY.labels("/api/cart/reserve").observe(time.time() - start)
                 return {"reservation_id": res_id}
         finally:
+            conn.rollback()
             pool.putconn(conn)
 
 
@@ -341,6 +345,7 @@ def confirm_reservation(
             conn.commit()
             return {"status": "CONFIRMED"}
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
 
@@ -380,6 +385,7 @@ def release_reservation(
             conn.commit()
             return {"status": "RELEASED"}
     finally:
+        conn.rollback()
         pool.putconn(conn)
 
 
@@ -403,4 +409,5 @@ def get_inventory(
                 raise HTTPException(status_code=404, detail="Inventory not found")
             return {"store_id": store_id, "product_id": product_id, "available": row[0], "reserved": row[1]}
     finally:
+        conn.rollback()
         pool.putconn(conn)

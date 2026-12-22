@@ -92,14 +92,17 @@ Enabled via `ENABLE_EVAL_HOOKS=true` (`PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_te
 ## Load Testing (k6)
 
 ```bash
-BEARER_TOKEN=<token> k6 run k6/flash_sale.js
+k6 run k6/flash_sale.js
 ```
 
-*Replace this placeholder with your live run output before submitting:*
-- RPS: `<your measured RPS>`
-- p95 latency: `<your measured p95 ms>`
-- Error rate: `<your measured error %>`
-- Oversell count: `0`
+The run writes `load-test-summary.json` containing:
+- RPS
+- p95 latency
+- Unexpected-error rate
+- Oversell count
+
+The script seeds 100 units and 500 test users, drives 1,000 requests/sec,
+and fails if the inventory reserved count exceeds the seeded stock.
 
 ## Automated Tests
 
