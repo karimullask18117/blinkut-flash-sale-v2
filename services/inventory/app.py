@@ -6,6 +6,7 @@ import uuid
 import hmac
 import hashlib
 import logging
+import threading
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
@@ -35,7 +36,7 @@ WAITING_ROOM_GAUGE = Gauge("inventory_waiting_room_size", "Active users in waiti
 
 pool: Optional[ThreadedConnectionPool] = None
 rds: Optional[redis.Redis] = None
-semaphore = asyncio.Semaphore(MAX_CONCURRENT)
+semaphore = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 
 def verify_bearer(authorization: Optional[str]) -> Optional[str]:
@@ -223,7 +224,7 @@ def eval_setup(req: EvalSetupReq):
 
 
 @app.post("/api/cart/reserve")
-async def reserve(
+def reserve(
     req: ReserveReq,
     request: Request,
     authorization: Optional[str] = Header(default=None),
@@ -235,8 +236,17 @@ async def reserve(
         REQ_COUNT.labels("/api/cart/reserve", "401").inc()
         raise HTTPException(status_code=401, detail="Invalid or missing bearer token")
 
+    if not semaphore.acquire(blocking=False):
+        REQ_COUNT.labels("/api/cart/reserve", "429").inc()
+        return Response(
+            content=json.dumps({"detail": "Load shedding active, retry shortly"}),
+            status_code=429,
+            headers={"Retry-After": "1", "Content-Type": "application/json"},
+        )
+
     # Per-caller rate limit
     if not check_rate_limit(caller):
+        semaphore.release()
         REQ_COUNT.labels("/api/cart/reserve", "429").inc()
         return Response(
             content=json.dumps({"detail": "Rate limit exceeded"}),
@@ -250,6 +260,7 @@ async def reserve(
         wr_size = rds.scard(wr_key)
         WAITING_ROOM_GAUGE.set(wr_size)
         if wr_size >= WAITING_ROOM_MAX and not rds.sismember(wr_key, caller):
+            semaphore.release()
             REQ_COUNT.labels("/api/cart/reserve", "429").inc()
             return Response(
                 content=json.dumps({"detail": "Waiting room full, retry shortly"}),
@@ -261,15 +272,7 @@ async def reserve(
     except Exception:
         pass
 
-    if semaphore.locked():
-        REQ_COUNT.labels("/api/cart/reserve", "429").inc()
-        return Response(
-            content=json.dumps({"detail": "Load shedding active, retry shortly"}),
-            status_code=429,
-            headers={"Retry-After": "1", "Content-Type": "application/json"},
-        )
-
-    async with semaphore:
+    try:
         conn = pool.getconn()
         try:
             with conn.cursor() as cur:
@@ -309,6 +312,8 @@ async def reserve(
         finally:
             conn.rollback()
             pool.putconn(conn)
+    finally:
+        semaphore.release()
 
 
 @app.post("/internal/reservations/confirm")

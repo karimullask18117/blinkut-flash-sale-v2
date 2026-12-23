@@ -1,2 +1,2 @@
-kafka-python==2.0.2
+kafka-python==2.2.15
 redis==5.0.8

@@ -27,13 +27,14 @@ docker compose up --build
 ```
 
 Services:
-- **Catalog & Read Service**: `http://localhost:8001`
-- **Inventory Service**: `http://localhost:8002`
-- **Checkout Service**: `http://localhost:8003`
-- **AI Ops Copilot**: `http://localhost:8004`
-- **Mock Payment Provider**: `http://localhost:8005`
-- **Prometheus**: `http://localhost:9090`
-- **Grafana**: `http://localhost:3000` (import `monitoring/grafana-dashboard.json`)
+- **Catalog & Read Service**: `http://localhost:18001`
+- **Inventory Service**: `http://localhost:18002`
+- **Checkout Service**: `http://localhost:18003`
+- **AI Ops Copilot**: `http://localhost:18004`
+- **Mock Payment Provider**: `http://localhost:18005`
+- **Prometheus**: `http://localhost:19090`
+- **Grafana**: `http://localhost:13000` (import `monitoring/grafana-dashboard.json`)
+- **Loki**: `http://localhost:13100`
 
 ## Required Test Hooks & Key Environment Variables
 
@@ -49,20 +50,20 @@ Enabled via `ENABLE_EVAL_HOOKS=true` (`PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_te
 
 1. **Seed Stock & Users**
    ```bash
-   curl -X POST http://localhost:8002/api/eval/setup \
+   curl -X POST http://localhost:18002/api/eval/setup \
      -H "Content-Type: application/json" \
      -d '{"store_id": "store-1", "product_id": "prod-1", "stock": 100, "users": ["u1", "u2"]}'
    ```
 2. **Reserve Inventory** (`409` sold out, `429` + `Retry-After` load shed)
    ```bash
-   curl -X POST http://localhost:8002/api/cart/reserve \
+   curl -X POST http://localhost:18002/api/cart/reserve \
      -H "Authorization: Bearer <token>" \
      -H "Content-Type: application/json" \
      -d '{"store_id": "store-1", "product_id": "prod-1", "qty": 1}'
    ```
 3. **Checkout Saga** (Idempotent via `Idempotency-Key`)
    ```bash
-   curl -X POST http://localhost:8003/api/checkout \
+   curl -X POST http://localhost:18003/api/checkout \
      -H "Authorization: Bearer <token>" \
      -H "Idempotency-Key: idem-001" \
      -H "Content-Type: application/json" \
@@ -72,19 +73,19 @@ Enabled via `ENABLE_EVAL_HOOKS=true` (`PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_te
    Secret: `whsec_aiopen_r2_test`
 5. **Order Status**
    ```bash
-   curl http://localhost:8003/api/orders/<order_id>
+   curl http://localhost:18003/api/orders/<order_id>
    ```
 6. **Catalog Read Model (CQRS + Graceful Degradation)**
    ```bash
-   curl http://localhost:8001/api/stores/store-1/products
+   curl http://localhost:18001/api/stores/store-1/products
    ```
 7. **Event Replay from Kafka/Redpanda (Rebuild Redis Read Model)**
    ```bash
-   curl -X POST http://localhost:8001/internal/catalog/replay
+   curl -X POST http://localhost:18001/internal/catalog/replay
    ```
 8. **AI Ops Copilot (Prometheus + Correlated Logs)**
    ```bash
-   curl -X POST http://localhost:8004/api/aiops/ask \
+   curl -X POST http://localhost:18004/api/aiops/ask \
      -H "Content-Type: application/json" \
      -d '{"question": "why did checkout errors spike at 20:03?"}'
    ```
@@ -92,7 +93,9 @@ Enabled via `ENABLE_EVAL_HOOKS=true` (`PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_te
 ## Load Testing (k6)
 
 ```bash
-k6 run k6/flash_sale.js
+docker run --rm -e BASE_URL=http://host.docker.internal:18002 \
+  -e SERVICE_TOKEN=dev-service-token \
+  -v "$PWD:/scripts" -w /scripts grafana/k6:latest run k6/flash_sale.js
 ```
 
 The run writes `load-test-summary.json` containing:
