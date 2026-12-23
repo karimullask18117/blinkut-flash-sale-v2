@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151b2b">
+  <title>Blinkut — Festival Flash Sale</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="announcement">
+    <span>Festival Drop Live</span>
+    <strong>Limited units. One reservation per product.</strong>
+    <span id="liveClock">Loading...</span>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Blinkut home">
+      <span class="brand-mark">B</span>
+      <span>Blinkut</span>
+    </a>
+    <nav aria-label="Primary navigation">
+      <a href="#drop">Flash drop</a>
+      <a href="#how">How it works</a>
+      <a href="#orders">My orders</a>
+    </nav>
+    <div class="header-actions">
+      <span class="system-pill"><i></i> Systems operational</span>
+      <button class="icon-button" id="cartButton" aria-label="Open reservations">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L20.5 8H6M9 20h.01M18 20h.01"/></svg>
+        <span id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="drop">
+      <div class="hero-copy">
+        <p class="eyebrow">Blinkut Festival 2026</p>
+        <h1>Everything you want.<br><em>Before it disappears.</em></h1>
+        <p class="hero-lede">A live flash drop engineered for speed, fairness and zero overselling. Reserve in seconds, then complete checkout securely.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#products">Shop the drop <span>→</span></a>
+          <button class="button button-secondary" id="resetDemo">Reset demo stock</button>
+        </div>
+        <div class="trust-row">
+          <span><b>50K+</b> units ready</span>
+          <span><b>500</b> dark stores</span>
+          <span><b>0</b> oversells</span>
+        </div>
+      </div>
+      <div class="hero-panel">
+        <div class="hero-panel-top">
+          <span>Live drop</span>
+          <span class="pulse-dot">Live</span>
+        </div>
+        <div class="hero-product">
+          <div class="hero-product-art">
+            <svg viewBox="0 0 220 180" aria-hidden="true">
+              <rect x="46" y="58" width="128" height="88" rx="25" fill="#f6d35f"/>
+              <rect x="68" y="36" width="84" height="36" rx="18" fill="#f6d35f"/>
+              <rect x="82" y="77" width="56" height="45" rx="12" fill="#151b2b"/>
+              <circle cx="110" cy="99" r="10" fill="#f6d35f"/>
+            </svg>
+          </div>
+          <p>Premium ANC Headphones</p>
+          <strong>₹1,499 <span>₹5,999</span></strong>
+        </div>
+        <div class="progress-label"><span>Sold in this drop</span><b id="heroSold">76%</b></div>
+        <div class="progress"><i id="heroProgress"></i></div>
+        <p class="hero-note">Reservations are held for 5 minutes.</p>
+      </div>
+    </section>
+
+    <section class="ticker" aria-label="Drop information">
+      <span>Zero oversell guarantee</span><i></i>
+      <span>Atomic inventory</span><i></i>
+      <span>Signed payments</span><i></i>
+      <span>5-minute reservation holds</span>
+    </section>
+
+    <section class="products-section" id="products">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">The festival edit</p>
+          <h2>Today’s most wanted</h2>
+        </div>
+        <div class="filter-tabs" role="tablist">
+          <button class="active" data-filter="all">All</button>
+          <button data-filter="audio">Audio</button>
+          <button data-filter="home">Home</button>
+          <button data-filter="mobile">Mobile</button>
+        </div>
+      </div>
+      <div class="product-grid" id="productGrid" aria-live="polite"></div>
+    </section>
+
+    <section class="how-section" id="how">
+      <p class="eyebrow">Built for the spike</p>
+      <h2>Fast for customers.<br>Serious for inventory.</h2>
+      <div class="how-grid">
+        <article><span>01</span><h3>Reserve atomically</h3><p>Stock is decremented at the database boundary, so concurrent requests cannot oversell.</p></article>
+        <article><span>02</span><h3>Checkout safely</h3><p>Idempotent checkout keeps retries stable and payment callbacks confirm the same order.</p></article>
+        <article><span>03</span><h3>Stay informed</h3><p>Event-driven updates keep the catalog and order status synchronized in seconds.</p></article>
+      </div>
+    </section>
+
+    <section class="orders-section" id="orders">
+      <div>
+        <p class="eyebrow">Your activity</p>
+        <h2>Reservations & orders</h2>
+      </div>
+      <div class="order-card" id="orderCard">
+        <p>No active reservation yet.</p>
+        <span>Reserve a product to begin checkout.</span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand footer-brand" href="/"><span class="brand-mark">B</span><span>Blinkut</span></a>
+    <p>Fast commerce, engineered for festival-scale demand.</p>
+    <span>© 2026 Blinkut</span>
+  </footer>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="cartDrawer" aria-label="Reservations">
+    <div class="drawer-header">
+      <div><p class="eyebrow">Your basket</p><h2>Reservations</h2></div>
+      <button class="icon-button" id="closeDrawer" aria-label="Close">×</button>
+    </div>
+    <div id="drawerItems"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

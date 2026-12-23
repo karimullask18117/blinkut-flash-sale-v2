@@ -27,6 +27,7 @@ docker compose up --build
 ```
 
 Services:
+- **Professional Frontend**: `http://localhost:18000`
 - **Catalog & Read Service**: `http://localhost:18001`
 - **Inventory Service**: `http://localhost:18002`
 - **Checkout Service**: `http://localhost:18003`

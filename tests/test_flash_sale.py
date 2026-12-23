@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 import httpx
 import pytest
 
@@ -47,21 +48,24 @@ def test_zero_oversell_under_concurrency():
 
 @pytest.mark.integration
 def test_checkout_idempotency_and_signed_webhook():
+    run_id = uuid.uuid4().hex
+    store_id = f"store-idem-{run_id}"
+    product_id = f"prod-idem-{run_id}"
     setup = httpx.post(
         f"{INVENTORY_URL}/api/eval/setup",
-        json={"store_id": "store-idem", "product_id": "prod-idem", "stock": 2, "users": ["u-idem"]},
+        json={"store_id": store_id, "product_id": product_id, "stock": 2, "users": ["u-idem"]},
         timeout=5.0,
     )
     tok = setup.json()["users"][0]["token"]
     res = httpx.post(
         f"{INVENTORY_URL}/api/cart/reserve",
         headers={"Authorization": f"Bearer {tok}"},
-        json={"store_id": "store-idem", "product_id": "prod-idem", "qty": 1},
+        json={"store_id": store_id, "product_id": product_id, "qty": 1},
         timeout=5.0,
     )
     res_id = res.json()["reservation_id"]
 
-    headers = {"Authorization": f"Bearer {tok}", "Idempotency-Key": "test-idem-key-1"}
+    headers = {"Authorization": f"Bearer {tok}", "Idempotency-Key": f"test-idem-key-{run_id}"}
     o1 = httpx.post(f"{CHECKOUT_URL}/api/checkout", headers=headers, json={"reservation_id": res_id}, timeout=5.0).json()
     o2 = httpx.post(f"{CHECKOUT_URL}/api/checkout", headers=headers, json={"reservation_id": res_id}, timeout=5.0).json()
     assert o1["id"] == o2["id"]
