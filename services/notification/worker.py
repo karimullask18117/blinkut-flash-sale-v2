@@ -41,7 +41,8 @@ def run():
             for msg in consumer:
                 event = msg.value
                 event_id = event.get("event_id")
-                if event_id and not rds.set(f"seen:notif:{event_id}", "1", nx=True, ex=86400):
+                seen_key = f"seen:notif:{event_id}" if event_id else None
+                if seen_key and rds.exists(seen_key):
                     continue
                 last_err = None
                 for attempt in range(1, MAX_RETRIES + 1):
@@ -61,6 +62,8 @@ def run():
                         "failed_at": time.time(),
                     }).get(timeout=5)
                     log.error(f"Routed event_id={event_id} to dlq-events")
+                elif seen_key:
+                    rds.set(seen_key, "1", ex=86400)
                 consumer.commit()
         except Exception as e:
             log.warning(f"Notification worker reconnecting: {e}")
