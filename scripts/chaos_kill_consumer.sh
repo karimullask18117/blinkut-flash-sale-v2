@@ -5,18 +5,18 @@ echo "[G1 Chaos] 1. Killing notification-worker mid-flow..."
 docker compose kill notification-worker
 
 echo "[G1 Chaos] 2. Seeding & reserving while consumer is down..."
-TOKEN=$(curl -sf -X POST http://localhost:8002/api/eval/setup \
+TOKEN=$(curl -sf -X POST http://localhost:18002/api/eval/setup \
   -H "Content-Type: application/json" \
   -d '{"store_id":"store-chaos","product_id":"prod-chaos","stock":10,"users":["chaos-u1"]}' \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['users'][0]['token'])")
 
-RES_ID=$(curl -sf -X POST http://localhost:8002/api/cart/reserve \
+RES_ID=$(curl -sf -X POST http://localhost:18002/api/cart/reserve \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"store_id":"store-chaos","product_id":"prod-chaos","qty":1}' \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['reservation_id'])")
 
-ORDER_ID=$(curl -sf -X POST http://localhost:8003/api/checkout \
+ORDER_ID=$(curl -sf -X POST http://localhost:18003/api/checkout \
   -H "Authorization: Bearer $TOKEN" \
   -H "Idempotency-Key: chaos-idem-001" \
   -H "Content-Type: application/json" \
