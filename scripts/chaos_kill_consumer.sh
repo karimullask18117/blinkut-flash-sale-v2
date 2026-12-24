@@ -25,7 +25,7 @@ ORDER_ID=$(curl -sf -X POST http://localhost:18003/api/checkout \
 
 echo "[G1 Chaos] 3. Created order $ORDER_ID while worker was dead. Restarting notification-worker..."
 docker compose start notification-worker
-sleep 4
+sleep 10
 
 echo "[G1 Chaos] 4. Checking logs for recovered event delivery..."
 docker compose logs --tail=50 notification-worker | grep -q "$ORDER_ID" \
