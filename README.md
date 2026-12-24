@@ -32,6 +32,10 @@ The public frontend and API gateway are available at:
 
 https://laughing-barnacle-v676p6457w9x3w55g-18000.app.github.dev
 
+Public Vercel frontend (7-day public link):
+
+https://blinkut-flash-sale-public.vercel.app
+
 The public deployment runs the complete Docker Compose stack in a GitHub Codespace.
 
 Services:
