@@ -26,6 +26,14 @@ Client / k6
 docker compose up --build
 ```
 
+## Public Deployment
+
+The public frontend and API gateway are available at:
+
+https://laughing-barnacle-v676p6457w9x3w55g-18000.app.github.dev
+
+The public deployment runs the complete Docker Compose stack in a GitHub Codespace.
+
 Services:
 - **Professional Frontend**: `http://localhost:18000`
 - **Catalog & Read Service**: `http://localhost:18001`
@@ -107,6 +115,12 @@ The run writes `load-test-summary.json` containing:
 
 The script seeds 100 units and 500 test users, drives 1,000 requests/sec,
 and fails if the inventory reserved count exceeds the seeded stock.
+
+Latest deployed run:
+- RPS: 908.10
+- p95 latency: 946.11 ms
+- Error rate: 0%
+- Oversell count: 0
 
 ## Automated Tests
 
