@@ -3,6 +3,7 @@ import { check, fail } from 'k6';
 import { Counter, Rate } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8002';
+const INTERNAL_URL = __ENV.INTERNAL_URL || BASE_URL;
 const SERVICE_TOKEN = __ENV.SERVICE_TOKEN || 'dev-service-token';
 const STORE_ID = 'store-load';
 const PRODUCT_ID = 'prod-load';
@@ -65,7 +66,7 @@ export default function (data) {
 }
 
 export function teardown(data) {
-  const res = http.get(`${BASE_URL}/internal/inventory/${STORE_ID}/${PRODUCT_ID}`, {
+  const res = http.get(`${INTERNAL_URL}/internal/inventory/${STORE_ID}/${PRODUCT_ID}`, {
     headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
   });
   if (res.status !== 200) {
