@@ -122,6 +122,12 @@ Latest deployed run:
 - Error rate: 0%
 - Oversell count: 0
 
+Latest verification:
+- Integration tests: 2 passed
+- Consumer recovery chaos test: passed
+- DLQ poison-pill routing and replay: passed
+- Public storefront/API URL: `https://laughing-barnacle-v676p6457w9x3w55g-18000.app.github.dev`
+
 ## Automated Tests
 
 ```bash
